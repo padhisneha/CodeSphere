@@ -1,0 +1,17 @@
+{
+  "name": "@codesphere/embeddings",
+  "version": "1.0.0",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "openai": "^4.52.0",
+    "p-limit": "^5.0.0",
+    "pino": "^9.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  }
+}

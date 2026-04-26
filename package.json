@@ -1,0 +1,23 @@
+{
+  "name": "codesphere",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "workers"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "db:generate": "pnpm --filter @codesphere/db generate",
+    "db:migrate": "pnpm --filter @codesphere/db migrate:dev",
+    "db:push": "pnpm --filter @codesphere/db db:push"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  }
+}

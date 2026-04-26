@@ -1,0 +1,226 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector, pg_trgm, uuidOssp(map: "uuid-ossp")]
+}
+
+model Repository {
+  id            String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  githubUrl     String           @unique
+  owner         String
+  name          String
+  fullName      String
+  description   String?
+  defaultBranch String           @default("main")
+  language      String?
+  stars         Int              @default(0)
+  isPrivate     Boolean          @default(false)
+  status        IngestionStatus  @default(PENDING)
+  errorMessage  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  lastIndexedAt DateTime?
+  files         File[]
+  jobs          Job[]
+  chatSessions  ChatSession[]
+  @@index([owner, name])
+  @@index([status])
+  @@map("repositories")
+}
+
+enum IngestionStatus {
+  PENDING
+  CLONING
+  PARSING
+  EMBEDDING
+  COMPLETED
+  FAILED
+}
+
+model File {
+  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  repositoryId String    @db.Uuid
+  path         String
+  language     String?
+  sizeBytes    Int       @default(0)
+  lineCount    Int       @default(0)
+  sha          String?
+  docSummary   String?
+  docPurpose   String?
+  docComponents Json?
+  docGeneratedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  chunks       Chunk[]
+  symbols      Symbol[]
+  @@unique([repositoryId, path])
+  @@index([repositoryId])
+  @@index([language])
+  @@map("files")
+}
+
+model Symbol {
+  id           String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  fileId       String      @db.Uuid
+  repositoryId String      @db.Uuid
+  name         String
+  kind         SymbolKind
+  startLine    Int
+  endLine      Int
+  signature    String?
+  docstring    String?
+  aiDescription String?
+  aiParams      Json?
+  aiReturns     String?
+  file         File        @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  callsTo      Dependency[] @relation("caller")
+  calledBy     Dependency[] @relation("callee")
+  @@index([fileId])
+  @@index([repositoryId, name])
+  @@map("symbols")
+}
+
+enum SymbolKind {
+  FUNCTION
+  CLASS
+  METHOD
+  INTERFACE
+  TYPE
+  VARIABLE
+  CONSTANT
+  EXPORT
+}
+
+model Dependency {
+  id         String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  callerId   String         @db.Uuid
+  calleeId   String         @db.Uuid
+  kind       DependencyKind
+  caller     Symbol @relation("caller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee     Symbol @relation("callee", fields: [calleeId], references: [id], onDelete: Cascade)
+  @@unique([callerId, calleeId, kind])
+  @@map("dependencies")
+}
+
+enum DependencyKind {
+  IMPORT
+  CALL
+  INHERIT
+  IMPLEMENT
+}
+
+model Chunk {
+  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  fileId       String    @db.Uuid
+  repositoryId String    @db.Uuid
+  content      String
+  chunkType    ChunkType
+  symbolName   String?
+  startLine    Int
+  endLine      Int
+  tokenCount   Int       @default(0)
+  embedding    Unsupported("vector(1536)")?
+  contentTsv   Unsupported("tsvector")?
+  createdAt    DateTime  @default(now())
+  file         File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  @@index([repositoryId])
+  @@index([fileId])
+  @@map("chunks")
+}
+
+enum ChunkType {
+  FUNCTION
+  CLASS
+  MODULE
+  BLOCK
+}
+
+model Job {
+  id           String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  repositoryId String    @db.Uuid
+  type         JobType
+  status       JobStatus @default(QUEUED)
+  progress     Int       @default(0)
+  progressMsg  String?
+  errorMessage String?
+  result       Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  completedAt  DateTime?
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  @@index([repositoryId, type])
+  @@index([status])
+  @@map("jobs")
+}
+
+enum JobType {
+  INGEST
+  EMBED
+  DOC_GEN
+  PR_GENERATE
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model ChatSession {
+  id           String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  repositoryId String        @db.Uuid
+  title        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  repository   Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  messages     ChatMessage[]
+  @@index([repositoryId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id          String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sessionId   String      @db.Uuid
+  role        MessageRole
+  content     String
+  sourceChunks Json?
+  createdAt   DateTime    @default(now())
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([sessionId])
+  @@map("chat_messages")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model PullRequest {
+  id           String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  repositoryId String   @db.Uuid
+  prompt       String
+  branchName   String
+  commitMessage String
+  prUrl        String?
+  prNumber     Int?
+  status       PRStatus @default(DRAFT)
+  diffJson     Json
+  createdAt    DateTime @default(now())
+  @@index([repositoryId])
+  @@map("pull_requests")
+}
+
+enum PRStatus {
+  DRAFT
+  APPROVED
+  SUBMITTED
+  FAILED
+}
