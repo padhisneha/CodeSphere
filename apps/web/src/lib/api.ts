@@ -118,6 +118,34 @@ export interface ExplainResult {
 
 
 
+
+export interface FileChange {
+  file_path: string;
+  description: string;
+  new_content: string;
+}
+
+export interface PRPayload {
+  branch_name: string;
+  commit_message: string;
+  pr_title: string;
+  pr_body: string;
+  changes: FileChange[];
+}
+
+export interface GeneratedPR {
+  prId: string;
+  payload: PRPayload;
+  relevantFiles: string[];
+  tokensUsed: number;
+}
+
+export interface AppliedPR {
+  prUrl: string;
+  prNumber: number;
+  branchName: string;
+}
+
 export interface GraphNode {
   id: string;
   label: string;
@@ -240,5 +268,18 @@ export const api = {
   },
   graph: {
     get: (repoId: string) => apiFetch<DependencyGraph>(`/api/graph/${repoId}`),
+  },
+  pr: {
+    generate: (repoId: string, prompt: string) =>
+      apiFetch<GeneratedPR>(`/api/pr/${repoId}/generate`, {
+        method: "POST",
+        body: JSON.stringify({ prompt }),
+      }),
+    apply: (repoId: string, payload: PRPayload, githubToken?: string) =>
+      apiFetch<AppliedPR>(`/api/pr/${repoId}/apply`, {
+        method: "POST",
+        body: JSON.stringify({ payload, githubToken }),
+      }),
+    list: (repoId: string) => apiFetch<any[]>(`/api/pr/${repoId}`),
   },
 };

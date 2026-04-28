@@ -11,6 +11,7 @@ import { jobRoutes } from "./routes/jobs";
 import { docsRoutes } from "./routes/docs";
 import { chatRoutes } from "./routes/chat";
 import { graphRoutes } from "./routes/graph";
+import { prRoutes } from "./routes/pr";
 
 const server = Fastify({
   logger: {
@@ -43,6 +44,7 @@ async function bootstrap() {
   await server.register(docsRoutes, { prefix: "/api/docs" });
   await server.register(chatRoutes, { prefix: "/api/chat" });
   await server.register(graphRoutes, { prefix: "/api/graph" });
+  await server.register(prRoutes, { prefix: "/api/pr" });
 
   // Health check
   server.get("/health", async () => ({ status: "ok", ts: Date.now() }));

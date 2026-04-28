@@ -16,7 +16,8 @@
     "pino": "^9.1.0",
     "zod": "^3.23.0",
     "dotenv": "^16.4.0",
-    "@prisma/client": "^5.14.0"
+    "@prisma/client": "^5.14.0",
+    "octokit": "^3.1.2"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

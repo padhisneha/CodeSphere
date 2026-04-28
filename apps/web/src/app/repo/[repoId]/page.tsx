@@ -6,7 +6,7 @@ import {
   GitBranch, Search, FileText, ChevronRight, ChevronDown,
   Star, Layers, Hash, Globe, ArrowLeft, Loader2, Sparkles,
   BookOpen, Code2, X, ChevronUp, RefreshCw, MessageSquare,
-  Send, Plus, Trash2, User, Bot, ExternalLink, Network
+  Send, Plus, Trash2, User, Bot, ExternalLink, Network, GitPullRequest
 } from "lucide-react";
 import {
   api, Repository, RepoFile, SearchResult,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import dynamic from "next/dynamic";
 const DependencyGraphView = dynamic(() => import("@/app/components/DependencyGraph"), { ssr: false, loading: () => <div className="flex-1 flex items-center justify-center"><Loader2 size={20} className="animate-spin text-accent-purple" /></div> });
+import PRGeneratorPanel from "@/app/components/PRGenerator";
 
 const LANG_COLORS: Record<string, string> = {
   typescript: "#3b82f6", javascript: "#fbbf24", python: "#4ade80",
@@ -404,7 +405,7 @@ export default function RepoPage() {
   const [searchDone, setSearchDone] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [generatingAll, setGeneratingAll] = useState(false);
-  const [activeTab, setActiveTab] = useState<"explorer" | "graph">("explorer");
+  const [activeTab, setActiveTab] = useState<"explorer" | "graph" | "pr">("explorer");
   const [graphData, setGraphData] = useState<DependencyGraphData | null>(null);
   const [loadingGraph, setLoadingGraph] = useState(false);
 
@@ -457,13 +458,13 @@ export default function RepoPage() {
         <form onSubmit={handleSearch} className="ml-auto flex items-center gap-2">
           <div className="flex items-center gap-2 bg-bg-secondary border border-bg-border rounded-xl px-3 py-2 focus-within:border-accent-purple/40 transition-colors">
             <Search size={13} className="text-text-muted flex-shrink-0" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search codebase..."
+            <input value={query} onChange={(e) => { setQuery(e.target.value); if (!e.target.value.trim()) { setSearchDone(false); setSearchResults([]); } }} placeholder="Search codebase..."
               className="bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none w-44" />
             {searching && <Loader2 size={13} className="text-accent-purple animate-spin" />}
           </div>
           <div className="flex rounded-lg overflow-hidden border border-bg-border">
-            {([["hybrid", Layers], ["semantic", Globe], ["keyword", Hash]] as const).map(([mode, Icon]) => (
-              <button key={mode} type="button" onClick={() => setSearchMode(mode as any)}
+            {([["hybrid", Layers, "Hybrid (semantic + keyword)"], ["semantic", Globe, "Semantic search"], ["keyword", Hash, "Keyword search"]] as const).map(([mode, Icon, tip]) => (
+              <button key={mode} type="button" onClick={() => setSearchMode(mode as any)} title={tip}
                 className={`px-2.5 py-1.5 transition-colors ${searchMode === mode ? "bg-accent-purple text-white" : "bg-bg-secondary text-text-muted hover:text-text-primary"}`}>
                 <Icon size={11} />
               </button>
@@ -478,6 +479,10 @@ export default function RepoPage() {
           <button onClick={() => setActiveTab("graph")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs transition-colors ${activeTab === "graph" ? "bg-accent-purple text-white" : "bg-bg-secondary text-text-muted hover:text-text-primary"}`}>
             <Network size={11} />Graph
+          </button>
+          <button onClick={() => setActiveTab("pr")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs transition-colors ${activeTab === "pr" ? "bg-accent-purple text-white" : "bg-bg-secondary text-text-muted hover:text-text-primary"}`}>
+            <GitPullRequest size={11} />PR
           </button>
         </div>
         <button onClick={() => setShowChat(!showChat)}
@@ -497,6 +502,12 @@ export default function RepoPage() {
           </div>
         </aside>
         <main className="flex-1 overflow-hidden flex">
+          {/* PR Generator tab */}
+          {activeTab === "pr" && (
+            <div className="flex-1 overflow-hidden">
+              <PRGeneratorPanel repoId={repoId} repoFullName={repo.fullName} />
+            </div>
+          )}
           {/* Graph tab */}
           {activeTab === "graph" && (
             <div className="flex-1 overflow-hidden">
@@ -524,7 +535,7 @@ export default function RepoPage() {
             </div>
           )}
           {/* Explorer tab */}
-          <div className={`flex-1 overflow-hidden flex flex-col ${activeTab === "graph" ? "hidden" : ""}`}>
+          <div className={`flex-1 overflow-hidden flex flex-col ${activeTab !== "explorer" ? "hidden" : ""}`}>
             {searchDone ? (
               <div className="flex-1 overflow-y-auto p-6">
                 <div className="flex items-center justify-between mb-4">
